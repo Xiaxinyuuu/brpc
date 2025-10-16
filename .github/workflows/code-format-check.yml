@@ -1,0 +1,73 @@
+name: Code Format Check
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - '**.cpp'
+      - '**.cc'
+      - '**.cxx'
+      - '**.c'
+      - '**.h'
+      - '**.hpp'
+      - '**.hxx'
+      - '.clang-format'
+  pull_request:
+    branches: [ master ]
+    paths:
+      - '**.cpp'
+      - '**.cc'
+      - '**.cxx'
+      - '**.c'
+      - '**.h'
+      - '**.hpp'
+      - '**.hxx'
+      - '.clang-format'
+
+jobs:
+  format-check:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      with:
+        fetch-depth: 0
+
+    - name: Install clang-format
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang-format-12
+        sudo ln -sf /usr/bin/clang-format-12 /usr/bin/clang-format
+
+    - name: Check clang-format version
+      run: clang-format --version
+
+    - name: Run clang-format check
+      run: |
+        # Find all C++ source files and check formatting
+        find src -name "*.cpp" -o -name "*.cc" -o -name "*.cxx" -o -name "*.c" \
+             -o -name "*.h" -o -name "*.hpp" -o -name "*.hxx" | \
+        while read file; do
+          if ! clang-format --dry-run --Werror "$file" > /dev/null 2>&1; then
+            echo "❌ File $file is not properly formatted"
+            echo "Expected format:"
+            clang-format "$file"
+            echo "---"
+            exit 1
+          else
+            echo "✅ File $file is properly formatted"
+          fi
+        done
+
+    - name: Suggest fix (on failure)
+      if: failure()
+      run: |
+        echo ""
+        echo "💡 To fix formatting issues, run:"
+        echo "   find src -name \"*.cpp\" -o -name \"*.h\" | xargs clang-format -i"
+        echo ""
+        echo "Or format individual files:"
+        echo "   clang-format -i <your-file>"
+        echo ""
+        echo "Make sure you have clang-format installed and the .clang-format"
+        echo "configuration file is present in the repository root."
